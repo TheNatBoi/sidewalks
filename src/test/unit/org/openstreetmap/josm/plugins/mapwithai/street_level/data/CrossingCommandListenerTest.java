@@ -118,4 +118,27 @@ class CrossingCommandListenerTest {
 
         assertEquals("yes", crossingNode.get("crossing:island"));
     }
+
+    @Test
+    void testContinuousCrossingRemovesKerbTagsAndNonContinuousRestoresThem() {
+        final var crossingNode = TestUtils.newNode("highway=crossing");
+        final var crossingWay = TestUtils.newWay("highway=footway footway=crossing crossing:continuous=no",
+                TestUtils.newNode("barrier=kerb"), crossingNode, TestUtils.newNode("barrier=kerb"));
+        final var dataSet = new DataSet();
+        dataSet.addPrimitiveRecursive(crossingWay);
+
+        UndoRedoHandler.getInstance().add(new ChangePropertyCommand(crossingWay, "crossing:continuous", "yes"));
+        threadSyncExtension.threadSync();
+
+        assertFalse(crossingWay.firstNode().hasKeys());
+        assertFalse(crossingWay.lastNode().hasKeys());
+        assertEquals("yes", crossingNode.get("crossing:continuous"));
+
+        UndoRedoHandler.getInstance().add(new ChangePropertyCommand(crossingWay, "crossing:continuous", "no"));
+        threadSyncExtension.threadSync();
+
+        assertEquals("kerb", crossingWay.firstNode().get("barrier"));
+        assertEquals("kerb", crossingWay.lastNode().get("barrier"));
+        assertEquals("no", crossingNode.get("crossing:continuous"));
+    }
 }

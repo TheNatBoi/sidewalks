@@ -45,6 +45,7 @@ import org.openstreetmap.josm.gui.MainApplication;
 import org.openstreetmap.josm.gui.MapFrame;
 import org.openstreetmap.josm.gui.Notification;
 import org.openstreetmap.josm.gui.layer.Layer;
+import org.openstreetmap.josm.plugins.mapwithai.street_level.data.CrossingKerbTagging;
 import org.openstreetmap.josm.spi.preferences.Config;
 import org.openstreetmap.josm.spi.preferences.PreferenceChangeEvent;
 import org.openstreetmap.josm.tools.Geometry;
@@ -352,8 +353,7 @@ public class SidewalkMode extends MapMode implements MapFrame.MapModeChangeListe
 	}
 
 	private static boolean isContinuousCrossing(Way possibleCrossing) {
-		return possibleCrossing.hasTag(HIGHWAY, "service")
-						&& possibleCrossing.hasTag("service", "alley", "drive-through", "driveway", "emergency_access");
+		return possibleCrossing.hasTag(HIGHWAY, "service");
 	}
 
 	private void createCrossingWayAcrossWays(Way way, Way crossingWay, Collection<Way> crossedWays,
@@ -469,30 +469,9 @@ public class SidewalkMode extends MapMode implements MapFrame.MapModeChangeListe
 
     private static void addKerbTagging(Way originalWay, Way crossingWay, Collection<Command> usuallyRightCommands,
             boolean isCrossing) {
-		if (isCrossing && Config.getPref().getBoolean("sidewalk.crossing.kerb", true)) {
-            final var tagMap = Config.getPref().getListOfMaps("sidewalk.crossing.kerb.tags").stream().map(Map::entrySet)
-                    .flatMap(Collection::stream)
-                    .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (old, n) -> n, TreeMap::new));
-            tagMap.putIfAbsent("barrier", "kerb");
-            final var changingNodes = Stream.of(crossingWay.firstNode(), crossingWay.lastNode())
-                    .filter(Objects::nonNull).filter(node -> !inMiddleOfPath(originalWay, crossingWay, node))
-                    .toList();
-            if (!changingNodes.isEmpty()) {
-                usuallyRightCommands.add(new ChangePropertyCommand(changingNodes, tagMap));
-            }
+        if (isCrossing) {
+            CrossingKerbTagging.addCommands(originalWay, crossingWay, false, usuallyRightCommands);
         }
-    }
-
-    private static boolean inMiddleOfPath(Way originalWay, Way crossingWay, Node node) {
-        final var footways = node.getParentWays().stream().filter(not(crossingWay::equals))
-                .filter(not(originalWay::equals)).filter(SidewalkMode::isPath).toList();
-        if (footways.isEmpty()) {
-            return false;
-        } else if (footways.size() >= 2) {
-            return true;
-        }
-        final var footway = footways.get(0);
-        return footway.isClosed() || footway.isInnerNode(node);
     }
 
 	private static Set<Node> createCrossingNodes(Way crossingWay, Way possibleCrossing, Collection<Command> commands) {
