@@ -35,6 +35,11 @@ that are synchronized:
 This just creates parallel ways to a highway. It is recommended to check the
 geometry of the highway before using this tool.
 
+### Toggle crossing continuity
+Select one or more crossing ways and use `Data` → `Toggle crossing continuity`
+(shortcut `Ctrl+Shift+T`) to switch between continuous and non-continuous
+crossings. The crossing nodes and kerb tags are updated with the way.
+
 ## Useful overpass queries
 ### Count and length of sidewalks touched by a user after a set date in an area
 ```

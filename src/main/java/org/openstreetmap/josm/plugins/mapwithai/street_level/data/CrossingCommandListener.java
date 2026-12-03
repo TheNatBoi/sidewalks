@@ -6,6 +6,7 @@ import static org.openstreetmap.josm.tools.I18n.tr;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -35,15 +36,14 @@ public class CrossingCommandListener implements UndoRedoHandler.CommandQueuePrec
 
     @Override
     public void commandAdded(UndoRedoHandler.CommandAddedEvent e) {
-        if (!Config.getPref().getBoolean("sidewalk.crossing.sync", true)) {
-            return;
-        }
+        final boolean syncTags = Config.getPref().getBoolean("sidewalk.crossing.sync", true);
         final Command command;
         if (e.getCommand()instanceof ChangePropertyCommand changePropertyCommand) {
-            command = processChangePropertyCommand(changePropertyCommand);
+            command = processChangePropertyCommand(changePropertyCommand, syncTags);
         } else if (e.getCommand()instanceof SequenceCommand sequenceCommand) {
             final var commands = sequenceCommand.getChildren().stream().filter(ChangePropertyCommand.class::isInstance)
-                    .map(ChangePropertyCommand.class::cast).map(CrossingCommandListener::processChangePropertyCommand)
+                    .map(ChangePropertyCommand.class::cast)
+                    .map(change -> processChangePropertyCommand(change, syncTags))
                     .filter(Objects::nonNull).toList();
             command = commands.isEmpty() ? null
                     : SequenceCommand.wrapIfNeeded(tr("Synchronize crossing tags"), commands);
@@ -55,9 +55,11 @@ public class CrossingCommandListener implements UndoRedoHandler.CommandQueuePrec
         }
     }
 
-    private static Command processChangePropertyCommand(ChangePropertyCommand changePropertyCommand) {
+    private static Command processChangePropertyCommand(ChangePropertyCommand changePropertyCommand,
+            boolean syncTags) {
+        final List<Command> commands = new ArrayList<>();
         final var newTags = getCommonCrossingTags(changePropertyCommand.getTags());
-        if (!newTags.isEmpty() && changePropertyCommand.getParticipatingPrimitives().size() == 1) {
+        if (syncTags && !newTags.isEmpty() && changePropertyCommand.getParticipatingPrimitives().size() == 1) {
             final var changed = changePropertyCommand.getParticipatingPrimitives().iterator().next();
             newTags.putAll(getCommonCrossingTags(changed.getKeys()));
 			// --- NEW: Inject crossing:markings=no if crossing=unmarked ---
@@ -75,7 +77,7 @@ public class CrossingCommandListener implements UndoRedoHandler.CommandQueuePrec
                 linked = processNode(newTags, crossing);
             } else {
                 // Relations are not supported for syncing crossing tags
-                return null;
+                linked = Collections.emptySet();
             }
 			// Don't let the sync code remove highway=crossing from crossing nodes.
 			// This listener's job is to sync "crossing details" but it should not rewrite the node's highway tag.
@@ -84,10 +86,42 @@ public class CrossingCommandListener implements UndoRedoHandler.CommandQueuePrec
 			}
             if (!newTags.entrySet().stream().allMatch(
                     entry -> linked.stream().allMatch(link -> link.hasTag(entry.getKey(), entry.getValue())))) {
-                return new ChangePropertyCommand(linked, newTags);
+                if (!linked.isEmpty()) {
+                    commands.add(new ChangePropertyCommand(linked, newTags));
+                }
             }
         }
-        return null;
+        commands.addAll(processContinuityChange(changePropertyCommand));
+        return commands.isEmpty() ? null : SequenceCommand.wrapIfNeeded(tr("Synchronize crossing tags"), commands);
+    }
+
+    private static List<Command> processContinuityChange(ChangePropertyCommand changePropertyCommand) {
+        final String continuous = changePropertyCommand.getTags().get("crossing:continuous");
+        if (!"yes".equals(continuous) && !"no".equals(continuous)) {
+            return Collections.emptyList();
+        }
+
+        final var crossingWays = new LinkedHashSet<Way>();
+        for (OsmPrimitive primitive : changePropertyCommand.getParticipatingPrimitives()) {
+            if (primitive instanceof Way way && isCrossingWay(way)) {
+                crossingWays.add(way);
+            } else if (primitive instanceof Node node) {
+                node.getParentWays().stream().filter(CrossingCommandListener::isCrossingWay)
+                        .forEach(crossingWays::add);
+            }
+        }
+
+        final List<Command> commands = new ArrayList<>();
+        for (Way way : crossingWays) {
+            CrossingKerbTagging.addCommands(way, way, "yes".equals(continuous), commands);
+        }
+        return commands;
+    }
+
+    private static boolean isCrossingWay(Way way) {
+        return (way.hasTag(HIGHWAY, "footway") && way.hasTag(FOOTWAY, CROSSING))
+                || (way.hasTag(HIGHWAY, "cycleway") && way.hasTag("cycleway", CROSSING))
+                || (way.hasTag(HIGHWAY, "path") && way.hasTag("path", CROSSING));
     }
 
     private static Collection<OsmPrimitive> processWay(Map<String, String> newTags, Way footway) {

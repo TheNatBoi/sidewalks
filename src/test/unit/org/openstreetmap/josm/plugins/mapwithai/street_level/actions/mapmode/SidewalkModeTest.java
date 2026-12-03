@@ -185,6 +185,27 @@ class SidewalkModeTest {
         assertAll(this.ds.getWays().stream().map(way -> () -> assertTrue(way.getNodesCount() > 1)));
     }
 
+    @Test
+    void testServiceCrossingContinuousByDefault() {
+        final var service = newWay("highway=service", 39.0700657, -108.4654122, 39.0701854, -108.4654118);
+        final var sidewalk = newWay("highway=footway footway=sidewalk", 39.0701677, -108.4653373, 39.0701554,
+                -108.4653242, 39.0701461, -108.465308);
+        this.ds.addPrimitiveRecursive(service);
+        this.ds.addPrimitiveRecursive(sidewalk);
+        this.ds.setSelected(sidewalk.getNode(1));
+
+        clickAt(39.0701499, -108.4653312);
+        clickAt(39.0701494, -108.4654942);
+        clickAt(39.0701538, -108.4655006);
+        clickAt(39.0701538, -108.4655006);
+
+        final var crossing = this.ds.getWays().stream().filter(w -> w.hasTag("footway", "crossing")).findFirst()
+                .orElseThrow();
+        assertEquals("yes", crossing.get("crossing:continuous"));
+        assertFalse(crossing.firstNode().hasTag("barrier", "kerb"));
+        assertFalse(crossing.lastNode().hasTag("barrier", "kerb"));
+    }
+
     /**
      * This seems to occur when we have a crossing and a sidewalk at the start of
      * the way, and then cross a highway.
