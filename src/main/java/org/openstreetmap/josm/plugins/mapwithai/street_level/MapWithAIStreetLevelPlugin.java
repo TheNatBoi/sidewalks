@@ -1,5 +1,6 @@
 // License: GPL. For details, see LICENSE file.
 package org.openstreetmap.josm.plugins.mapwithai.street_level;
+import org.openstreetmap.josm.plugins.mapwithai.street_level.actions.MarkCrossingUnmarkedAction;
 import org.openstreetmap.josm.plugins.mapwithai.street_level.actions.SetSidepathOfNameFromClickedRoadAction;
 import org.openstreetmap.josm.plugins.mapwithai.street_level.actions.TagRoadSidewalkSidesFromSelectedSidewalksAction;
 import org.openstreetmap.josm.plugins.mapwithai.street_level.actions.ToggleCrossingKerbTactilePavingAction;
@@ -45,6 +46,7 @@ public class MapWithAIStreetLevelPlugin extends Plugin implements Destroyable {
 		MainMenu.add(dataMenu, new SetSidepathOfNameFromClickedRoadAction());
 		MainMenu.add(dataMenu, new ToggleCrossingContinuityAction());
 		MainMenu.add(dataMenu, new ToggleCrossingKerbTactilePavingAction());
+		MainMenu.add(dataMenu, new MarkCrossingUnmarkedAction());
 		dataMenu.add(new TagRoadSidewalkSidesFromSelectedSidewalksAction());
         MapWithAIStreetLevelConfig.setUrls(new MapWithAIStreetLevelUrls());
         AbstractPrimitive.getDiscardableKeys().add("suggestion-id");
