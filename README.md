@@ -40,6 +40,10 @@ Select one or more crossing ways and use `Data` → `Toggle crossing continuity`
 (shortcut `Ctrl+Shift+T`) to switch between continuous and non-continuous
 crossings. The crossing nodes and kerb tags are updated with the way.
 
+Select one or more crossing ways and press `Shift+T` to cycle `tactile_paving`
+on their `barrier=kerb` endpoint nodes: missing → `yes` → `no` → `yes`.
+The shortcut only changes kerb-node tags, not the crossing way.
+
 ## Useful overpass queries
 ### Count and length of sidewalks touched by a user after a set date in an area
 ```
